@@ -75,6 +75,28 @@
       font-family: var(--font);
     }
     .tab.active { color: #c94040; border-bottom-color: #c94040; }
+    .tab-chat { display: none; }
+    .tab-chat.open { display: block; }
+    .tools-toggle {
+      flex: 0 0 auto;
+      border: none;
+      padding: 12px 16px;
+      background: #222;
+      color: #ddd;
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tools-nav {
+      display: none;
+      padding: 10px 14px;
+      gap: 8px;
+      background: #202020;
+      border-bottom: 1px solid #333;
+    }
+    .tools-nav.open { display: flex; }
+    .tools-nav .btn { flex: 1; padding: 11px 8px; font-size: 13px; }
 
     /* ── PANELS ── */
     .panel { display: none; }
@@ -102,6 +124,21 @@
       gap: 8px;
     }
     .card-title span { font-size: 20px; }
+    .start-card {
+      border: 2px solid #4d2525;
+      background: #221c1c;
+      padding: 16px;
+    }
+    .start-title { font-size: 21px; font-weight: 700; color: #fff; margin-bottom: 6px; }
+    .start-copy { font-size: 15px; line-height: 1.45; color: #d4d4d4; }
+    .optional { font-size: 12px; color: #999; font-weight: 400; }
+    .howto {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 13px;
+    }
+    .howto div {
+      background: #2a2a2a; border-radius: 10px; padding: 9px 5px;
+      text-align: center; font-size: 12px; color: #ddd;
+    }
 
     /* ── MODE OPTIONS ── */
     .mode-grid { display: grid; gap: 10px; }
@@ -140,6 +177,7 @@
       border-color: var(--green);
     }
     textarea { min-height: 140px; resize: vertical; }
+    #relato { min-height: 115px; }
 
     /* ── BUTTONS ── */
     .btn {
@@ -437,25 +475,29 @@
     @media (max-width: 560px) {
       .voice-row, .mini-grid, .quote-actions { grid-template-columns: 1fr; }
       #pdfContent { padding: 20px; font-size: 13px; }
+      .howto { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
 
 <header>
-  <div style="display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;"><img src="imagenes/logo.png" alt="3Rs Remodelaciones" style="height:44px;width:auto;object-fit:contain;" /><h1 style="font-family:var(--display);font-size:22px;letter-spacing:2px;color:#fff;">Rommel <span>Pro</span></h1></div>
-  <p>Asistente de obras y cotizaciones</p>
+  <h1>3Rs <span>Cotizador</span></h1>
+  <p>Cotizaciones de trabajo</p>
 </header>
 
 <!-- TABS -->
 <div class="tabs">
-  <button class="tab active" onclick="showPanel('panelNuevo', this)">📋 Nueva</button>
-  <button class="tab" onclick="showPanel('panelChat', this)">💬 Conversación</button>
+  <button class="tab active" onclick="showPanel('panelNuevo', this)">📋 Cotizar</button>
+  <button id="tabChat" class="tab tab-chat" onclick="showPanel('panelChat', this)">📝 Resultado</button>
   <button class="tab" onclick="showPanel('panelGuardadas', this); renderSaved()">
     💾 Guardadas <span id="savedBadge" class="badge"></span>
   </button>
-  <button class="tab" onclick="showPanel('panelPrecios', this)">💰 Mis Precios</button>
-  <button class="tab" onclick="showPanel('panelFinanzas', this); renderFinanzas()">📊 Finanzas</button>
+  <button class="tools-toggle" onclick="toggleTools()">⚙ Más</button>
+</div>
+<div class="tools-nav" id="toolsNav">
+  <button class="btn btn-light" onclick="showPanel('panelPrecios', null); toggleTools(false)">💰 Cambiar precios</button>
+  <button class="btn btn-light" onclick="showPanel('panelFinanzas', null); renderFinanzas(); toggleTools(false)">📊 Dinero de obras</button>
 </div>
 
 <!-- ═══════════════════════════════════════════
@@ -464,46 +506,39 @@
 <div id="panelNuevo" class="panel active">
 <main>
 
-  <div class="card">
-    <div class="card-title"><span>1️⃣</span> Rommel solo debe hacer esto</div>
-    <div style="display:grid;grid-template-columns:1fr;gap:10px">
-      <div style="background:#1e1e1e;border:1px solid #333;border-radius:14px;padding:14px;line-height:1.55">
-        <strong style="color:#fff;font-size:16px">📸 Tome fotos, 🎙️ hable o ✏️ escriba y toque analizar.</strong><br>
-        <span style="color:#aaa;font-size:13px">La app detecta automáticamente si es cotización, adicional, registro de plata o consulta técnica.</span>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:#bbb">
-        <div style="background:#2a2a2a;border-radius:10px;padding:10px">Ej: “Cotizar este baño”</div>
-        <div style="background:#2a2a2a;border-radius:10px;padding:10px">Ej: “¿Qué es esta grieta?”</div>
-        <div style="background:#2a2a2a;border-radius:10px;padding:10px">Ej: “Agregar lavamanos”</div>
-        <div style="background:#2a2a2a;border-radius:10px;padding:10px">Ej: “Me pagaron ₡200 mil”</div>
-      </div>
+  <div class="card start-card">
+    <div class="start-title">Haga una cotización</div>
+    <div class="start-copy">Cuente el trabajo con su voz o escríbalo. También puede tomar fotos. Al final toque el botón rojo.</div>
+    <div class="howto">
+      <div>1. Cuente el trabajo</div>
+      <div>2. Ponga fotos</div>
+      <div>3. Cotice</div>
     </div>
     <div class="mode-grid" style="display:none">
       <button class="mode-btn active" data-mode="cotizacion" onclick="setMode(this)">🧾 Nueva cotización</button>
       <button class="mode-btn" data-mode="adicional" onclick="setMode(this)">➕ Agregar adicional</button>
       <button class="mode-btn" data-mode="dinero" onclick="setMode(this)">💰 Registrar plata</button>
-      <button class="mode-btn" data-mode="consulta" onclick="setMode(this)">🔍 Consultar IA</button>
+      <button class="mode-btn" data-mode="consulta" onclick="setMode(this)">🔍 Consultar problema</button>
     </div>
-  </div>
-
-  <div class="card">
-    <div class="card-title"><span>2️⃣</span> Cliente o proyecto</div>
-    <input type="text" id="cliente" placeholder="Ej: Ana, Casa Escazú, Aparto Heredia"/>
-    <p class="small">Puede poner solo el nombre del cliente.</p>
   </div>
 
   <div class="card" id="cardRelato">
-    <div class="card-title"><span>3️⃣</span> Hable o escriba lo que ve</div>
-    <textarea id="relato" placeholder="Ej: cotizar este baño, qué es esta grieta, agregar lavamanos, me pagaron ₡200 mil..."></textarea>
+    <div class="card-title"><span>1</span> ¿Qué trabajo va a hacer?</div>
+    <textarea id="relato" placeholder="Ejemplo: Pintar sala de 4 por 5 metros. Hay que resanar una pared y poner dos manos de pintura."></textarea>
     <div class="voice-row">
-      <button class="btn btn-green" onclick="iniciarVoz()">🎙️ Hablar</button>
-      <button class="btn btn-red"   onclick="detenerVoz()">⏹️ Detener</button>
+      <button id="btnHablar" class="btn btn-green" onclick="iniciarVoz()">🎙️ Dictar trabajo</button>
+      <button id="btnDetener" class="btn btn-red" onclick="detenerVoz()" style="display:none">⏹️ Terminar dictado</button>
     </div>
-    <p id="estadoVoz" class="status">Toque "Hablar" y dicte el trabajo.</p>
+    <p id="estadoVoz" class="status">Puede escribir o tocar "Dictar trabajo".</p>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span>2</span> Nombre del cliente <span class="optional">(opcional)</span></div>
+    <input type="text" id="cliente" placeholder="Ejemplo: Doña Ana o Casa Escazú"/>
   </div>
 
   <div class="card" id="cardFotos">
-    <div class="card-title"><span>4️⃣</span> Fotos del sitio</div>
+    <div class="card-title"><span>3</span> Fotos del trabajo <span class="optional">(opcional)</span></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
       <button class="btn btn-green" onclick="abrirCamara()" style="font-size:15px;padding:14px 10px">
         📷 Tomar foto
@@ -516,24 +551,24 @@
     <input id="inputCamara"  type="file" accept="image/*" capture="environment" style="display:none"/>
     <input id="inputGaleria" type="file" accept="image/*" multiple style="display:none"/>
     <div id="preview" class="photo-preview"></div>
-    <p class="small" id="fotoCount">Sin fotos. Use los botones para agregar imágenes del proyecto.</p>
+    <p class="small" id="fotoCount">Puede cotizar sin fotos.</p>
   </div>
 
   <!-- CARD MATERIALES -->
   <div class="card" id="cardMateriales">
-    <div class="card-title"><span>5️⃣</span> Si es cotización, ¿incluye materiales?</div>
+    <div class="card-title"><span>4</span> ¿Quién compra los materiales?</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
       <button id="btnConMat" class="btn btn-green mat-toggle active-mat" onclick="setMateriales(true)">
-        🧱 Con materiales
-        <small style="display:block;font-size:11px;font-weight:400;margin-top:3px;color:#cce">Rommel compra todo</small>
+        🧱 Yo compro
+        <small style="display:block;font-size:11px;font-weight:400;margin-top:3px;color:#cce">Sumar materiales</small>
       </button>
       <button id="btnSinMat" class="btn btn-light mat-toggle" onclick="setMateriales(false)">
-        👷 Solo mano de obra
-        <small style="display:block;font-size:11px;font-weight:400;margin-top:3px;color:#aaa">Cliente compra materiales</small>
+        👷 Compra el cliente
+        <small style="display:block;font-size:11px;font-weight:400;margin-top:3px;color:#aaa">Cobrar solo trabajo</small>
       </button>
     </div>
-    <div id="listaMaterialesBox" style="display:none;margin-top:12px;padding:10px;background:#1a2a1a;border-radius:10px;border:1px solid #2a4a2a">
-      <p style="font-size:12px;color:#4ade80;margin-bottom:6px">✅ La IA generará lista de compra con precios y cantidades</p>
+    <div id="listaMaterialesBox" style="display:block;margin-top:12px;padding:10px;background:#1a2a1a;border-radius:10px;border:1px solid #2a4a2a">
+      <p style="font-size:12px;color:#4ade80;margin-bottom:6px">✅ La cotización incluirá lista de compra</p>
     </div>
   </div>
 
@@ -560,7 +595,7 @@
     <button class="btn btn-green btn-full" onclick="iniciarCotizacion()" style="margin-top:16px;font-size:17px;padding:18px;">
       💰 Registrar este movimiento
     </button>
-    <p class="small" style="text-align:center;margin-top:8px">La IA calculará el saldo, ganancias y alertas del proyecto.</p>
+    <p class="small" style="text-align:center;margin-top:8px">El movimiento quedará guardado en el proyecto.</p>
   </div>
 
   <!-- spacer for footer -->
@@ -569,14 +604,14 @@
 </div>
 
 <!-- ═══════════════════════════════════════════
-     PANEL 2: CONVERSACIÓN CON IA
+     PANEL 2: RESULTADO
 ════════════════════════════════════════════ -->
 <div id="panelChat" class="panel">
 <main>
 
   <div class="card">
-    <div class="card-title"><span>💬</span> Conversación del caso
-      <button class="btn btn-sm btn-gray" onclick="limpiarTodo()" style="margin-left:auto">🗑️ Limpiar todo</button>
+    <div class="card-title"><span>📝</span> Resultado del trabajo
+      <button class="btn btn-sm btn-gray" onclick="limpiarTodo()" style="margin-left:auto">Nuevo</button>
     </div>
     <div id="chatBox"></div>
   </div>
@@ -584,7 +619,7 @@
   <p id="estadoVozReply" class="status" style="padding:0 14px;"></p>
 
   <div id="cardFinal" class="card" style="display:none">
-    <div class="card-title"><span>📄</span> Cotización lista</div>
+    <div class="card-title"><span>📄</span> Cotización lista para entregar</div>
     <div id="quoteFinal"></div>
     <div class="quote-actions">
       <button class="btn btn-green" onclick="abrirPDF()">🖨️ Ver PDF</button>
@@ -627,7 +662,7 @@
 <main>
   <div class="card">
     <div class="card-title"><span>💰</span> Lista de precios de Rommel</div>
-    <p class="small" style="margin-bottom:12px">Estos precios los usa la IA para hacer cotizaciones más exactas. Agréguelos una vez y quedan guardados.</p>
+    <p class="small" style="margin-bottom:12px">Estos precios se usan para hacer cotizaciones más exactas. Se guardan en este teléfono.</p>
     <div id="precioList" class="precio-list">
       <p class="precio-empty">📋 Aún no hay precios. Agregue el primero abajo.</p>
     </div>
@@ -784,18 +819,18 @@
 
 <footer>
   <div class="footer-nueva" id="footerNueva">
-    <button class="btn btn-green" onclick="iniciarCotizacion()">👉 Analizar trabajo</button>
-    <button class="btn btn-gray"  onclick="limpiarTodo()">🗑️ Limpiar</button>
+    <button class="btn btn-green" onclick="iniciarCotizacion()" style="font-size:17px;padding:17px">Hacer cotización</button>
+    <button class="btn btn-gray"  onclick="limpiarTodo()">Borrar</button>
   </div>
   <div class="footer-chat" id="footerChat">
-    <span class="footer-chat-label">✏️ Escriba su respuesta aquí:</span>
+    <span class="footer-chat-label">Si le hacen una pregunta, responda aquí:</span>
     <div class="footer-chat-row">
       <textarea id="replyText" placeholder="Ej: El baño mide 3x2 metros, las paredes son de bloque..." rows="2"></textarea>
       <button class="btn btn-green" onclick="enviarRespuesta()" style="font-size:22px;padding:0 18px;min-width:56px;">📨</button>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
       <button class="btn btn-light btn-sm" onclick="iniciarVozReply()">🎙️ Hablar respuesta</button>
-      <button class="btn btn-gray btn-sm"  onclick="limpiarTodo()">🗑️ Nuevo caso</button>
+      <button class="btn btn-gray btn-sm"  onclick="limpiarTodo()">Nuevo trabajo</button>
     </div>
   </div>
 </footer>
@@ -828,7 +863,7 @@
     <div id="pdfContent">
       <div class="pdf-header">
         <div>
-          <img src="imagenes/logo.png" alt="3Rs Remodelaciones" style="height:60px;width:auto;object-fit:contain;" />
+          <div class="pdf-logo-text">3Rs <span>Remodelaciones</span></div>
           <div style="font-size:12px;color:#888;margin-top:2px">San José, Costa Rica · 📱 +506 6214-5489</div>
         </div>
         <div class="pdf-meta">
@@ -878,11 +913,21 @@ function showPanel(id, btn) {
   document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  btn.classList.add('active');
+  if (btn) btn.classList.add('active');
+  var resultTab = document.getElementById('tabChat');
+  resultTab.classList.toggle('open', id === 'panelChat');
+  if (id === 'panelChat') resultTab.classList.add('active');
   // Switch footer based on panel
   const isChat = (id === 'panelChat');
-  document.getElementById('footerNueva').style.display = isChat ? 'none' : 'flex';
+  const isNuevo = (id === 'panelNuevo');
+  document.getElementById('footerNueva').style.display = isNuevo ? 'flex' : 'none';
   document.getElementById('footerChat').style.display = isChat ? 'block' : 'none';
+}
+
+function toggleTools(force) {
+  var nav = document.getElementById('toolsNav');
+  var open = typeof force === 'boolean' ? force : !nav.classList.contains('open');
+  nav.classList.toggle('open', open);
 }
 
 /* ═══════════════════════════════════════════
@@ -891,11 +936,11 @@ function showPanel(id, btn) {
 function detectarModoAutomatico(texto, tieneFotos) {
   var t = (texto || '').toLowerCase();
 
-  var palabrasDinero = ['pagó', 'pago', 'pagaron', 'me dieron', 'recibí', 'recibi', 'anticipo', 'adelanto', 'gasto', 'gasté', 'gaste', 'compré', 'compre', 'materiales', 'planilla', 'transporte', '₡', 'colones'];
-  var palabrasAdicional = ['agregar', 'agregue', 'adicional', 'también quiere', 'tambien quiere', 'además', 'ademas', 'extra', 'sumar', 'añadir', 'anadir'];
+  var palabrasAdicional = ['adicional', 'también quiere', 'tambien quiere', 'además', 'ademas', 'trabajo extra'];
   var palabrasConsulta = ['qué es', 'que es', 'qué será', 'que sera', 'por qué', 'porque', 'qué hago', 'que hago', 'cómo se repara', 'como se repara', 'es grave', 'revisar', 'diagnóstico', 'diagnostico'];
 
-  if (palabrasDinero.some(function(p){ return t.includes(p); })) return 'dinero';
+  // Registrar dinero se hace desde la pantalla "Dinero de obras"; no se adivina
+  // mientras el usuario describe una cotización.
   if (palabrasAdicional.some(function(p){ return t.includes(p); })) return 'adicional';
   if (palabrasConsulta.some(function(p){ return t.includes(p); })) return 'consulta';
 
@@ -1008,7 +1053,7 @@ function renderFotos() {
   if (countEl) {
     countEl.textContent = fotosCapturadas.length
       ? fotosCapturadas.length + ' foto(s) lista(s). Puede agregar más o eliminar individual.'
-      : 'Sin fotos. Use los botones para agregar imágenes del proyecto.';
+      : 'Puede cotizar sin fotos.';
   }
 }
 
@@ -1061,7 +1106,7 @@ async function analizarFotosConIA() {
     var texto = await resp.text();
 
     if (!texto || texto.trim() === '') {
-      appendSystemMsg('⚠️ Rommel Vision no devolvió respuesta. Verifique que el escenario esté activo.');
+      appendSystemMsg('No fue posible leer las fotos. Puede continuar con la descripción escrita.');
       return '';
     }
 
@@ -1069,7 +1114,7 @@ async function analizarFotosConIA() {
     return texto.trim();
 
   } catch(e) {
-    appendSystemMsg('⚠️ Error al analizar fotos: ' + e.message);
+    appendSystemMsg('No fue posible leer las fotos. Puede continuar con la descripción escrita.');
     return '';
   }
 }
@@ -1092,14 +1137,23 @@ function startVoice(targetId, statusId) {
   recognition.lang = 'es-CR';
   recognition.continuous = true;
   recognition.interimResults = false;
-  recognition.onstart  = () => document.getElementById(statusId).textContent = '🎙️ Escuchando...';
+  recognition.onstart  = () => {
+    document.getElementById(statusId).textContent = 'Escuchando... hable ahora.';
+    if (targetId === 'relato') document.getElementById('btnDetener').style.display = 'inline-flex';
+  };
   recognition.onresult = ev => {
     let t = '';
     for (let i = ev.resultIndex; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' ';
     document.getElementById(targetId).value += t;
   };
-  recognition.onerror  = () => document.getElementById(statusId).textContent = 'No se pudo usar el micrófono.';
-  recognition.onend    = () => document.getElementById(statusId).textContent = 'Dictado terminado.';
+  recognition.onerror  = () => {
+    document.getElementById(statusId).textContent = 'No se pudo usar el micrófono. Puede escribir el trabajo.';
+    if (targetId === 'relato') document.getElementById('btnDetener').style.display = 'none';
+  };
+  recognition.onend    = () => {
+    document.getElementById(statusId).textContent = 'Listo. Puede agregar fotos o hacer la cotización.';
+    if (targetId === 'relato') document.getElementById('btnDetener').style.display = 'none';
+  };
   recognition.start();
 }
 function detenerVoz() { if (recognition) recognition.stop(); }
@@ -1125,6 +1179,7 @@ function limpiarTodo() {
   document.getElementById('chatBox').innerHTML = '';
   document.getElementById('cardFinal').style.display = 'none';
   document.getElementById('replyText').value = '';
+  document.getElementById('btnDetener').style.display = 'none';
   // reset mode
   document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
   document.querySelector('.mode-btn[data-mode="cotizacion"]').classList.add('active');
@@ -1134,7 +1189,7 @@ function limpiarTodo() {
   document.getElementById('cardMateriales').style.display = 'block';
   document.getElementById('cardFotos').style.display = 'block';
   document.getElementById('cardRelato').style.display = 'block';
-  appendSystemMsg('Conversación limpia. Puede iniciar un nuevo caso.');
+  document.getElementById('estadoVoz').textContent = 'Puede escribir o tocar "Dictar trabajo".';
   showPanel('panelNuevo', document.querySelector('.tab'));
 }
 
@@ -1385,7 +1440,7 @@ async function iniciarCotizacion() {
   // Analizar fotos con visión IA antes de enviar
   if (nFotos > 0) {
     const statusEl = document.getElementById('estadoVoz');
-    statusEl.textContent = '🔍 Analizando fotos con IA...';
+    statusEl.textContent = 'Leyendo las fotos...';
     let analisis = '';
     try {
       analisis = await analizarFotosConIA();
@@ -1409,7 +1464,7 @@ async function iniciarCotizacion() {
   cotizacionActivaId = null;
 
   // Switch to chat panel
-  showPanel('panelChat', document.querySelectorAll('.tab')[1]);
+  showPanel('panelChat', document.getElementById('tabChat'));
   document.getElementById('cardFinal').style.display = 'none';
 
   appendUserMsg(userMsgVisible);  // burbuja limpia
@@ -1492,7 +1547,7 @@ const payload = {
     });
     const txt = await r.text();
     thinkingEl.remove();
-    const iaText = txt || 'Make no devolvió respuesta. Verifique que el escenario esté activo.';
+    const iaText = txt || 'No se recibió respuesta. Intente nuevamente.';
     conversacion.push({ role: 'assistant', content: iaText });
     appendIAMsg(iaText);
     detectarCotizacion(iaText);
@@ -1503,18 +1558,27 @@ const payload = {
 }
 
 /* ═══════════════════════════════════════════
-   DETECTAR SI IA YA ENTREGÓ COTIZACIÓN
+   MOSTRAR Y GUARDAR SOLO UNA COTIZACIÓN TERMINADA
 ════════════════════════════════════════════ */
 function detectarCotizacion(texto) {
-  // Ahora toda respuesta de IA se trata como resultado útil del caso.
-  // Esto evita depender de palabras específicas del prompt.
+  var contenido = (texto || '').toUpperCase();
+  var esCotizacion = modoActivo !== 'consulta' && modoActivo !== 'dinero' &&
+    (contenido.includes('COTIZACIÓN PRELIMINAR') ||
+     contenido.includes('MENSAJE PARA EL CLIENTE') ||
+     (contenido.includes('COTIZACIÓN') && (contenido.includes('TOTAL') || contenido.includes('₡'))));
+
+  if (!esCotizacion) {
+    document.getElementById('cardFinal').style.display = 'none';
+    return;
+  }
+
   cotizacionFinalTexto = texto;
 
   document.getElementById('quoteFinal').textContent = texto;
   document.getElementById('cardFinal').style.display = 'block';
   document.getElementById('quoteFinal').scrollIntoView({ behavior: 'smooth' });
 
-  // Guardado automático silencioso: crea una cotización nueva o actualiza la activa.
+  // Solamente una cotización completa entra al historial.
   guardarCotizacion(true);
 
   var saveBtn = document.getElementById('btnGuardar');
@@ -1554,7 +1618,7 @@ function appendThinkingMsg() {
   const box = document.getElementById('chatBox');
   const el = document.createElement('div');
   el.className = 'msg msg-thinking';
-  el.textContent = '🤔 Analizando el caso...';
+  el.textContent = 'Preparando respuesta...';
   box.appendChild(el);
   box.scrollTop = box.scrollHeight;
   return el;
@@ -1776,7 +1840,7 @@ function cargarEnChat(id) {
   appendIAMsg(q.body);
   document.getElementById('quoteFinal').textContent = q.body;
   document.getElementById('cardFinal').style.display = 'block';
-  showPanel('panelChat', document.querySelectorAll('.tab')[1]);
+  showPanel('panelChat', document.getElementById('tabChat'));
 }
 
 /* ═══════════════════════════════════════════
