@@ -893,6 +893,9 @@
 let modo = 'cotizacion';
 let recognition = null;
 let vozTarget = 'relato'; // which textarea voice goes to
+let vozManualStop = false;
+let vozTuvoTexto = false;
+let vozErrorActiva = false;
 
 // Conversation history for API  [{role, content}]
 let conversacion = [];
@@ -1125,38 +1128,111 @@ async function analizarFotosConIA() {
 function iniciarVoz() { startVoice('relato', 'estadoVoz'); }
 function iniciarVozReply() { startVoice('replyText', 'estadoVozReply'); }
 
+function mostrarBotonDetener(targetId, visible) {
+  if (targetId !== 'relato') return;
+  var btn = document.getElementById('btnDetener');
+  if (btn) btn.style.display = visible ? 'inline-flex' : 'none';
+}
+
+function usarMicrofonoDelTeclado(targetId, statusId, mensaje) {
+  var campo = document.getElementById(targetId);
+  var status = document.getElementById(statusId);
+  if (status) status.textContent = mensaje || 'Este celular no permite dictado desde la página. Toque el campo y use el micrófono del teclado.';
+  if (campo) {
+    campo.focus();
+    campo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  mostrarBotonDetener(targetId, false);
+}
+
+function mensajeErrorVoz(errorCode) {
+  var mensajes = {
+    'not-allowed': 'El navegador bloqueó el micrófono para esta página. Revise permisos del sitio o use el micrófono del teclado.',
+    'service-not-allowed': 'El servicio de dictado del navegador está bloqueado. Use el micrófono del teclado del celular.',
+    'audio-capture': 'No pude tomar el micrófono desde la página. Cierre otras apps que lo usen o use el micrófono del teclado.',
+    'network': 'El dictado del navegador necesita conexión o servicios de voz activos. Use el micrófono del teclado si no arranca.',
+    'no-speech': 'No escuché nada. Toque dictar otra vez y hable cerca del celular.',
+    'aborted': 'Dictado detenido.'
+  };
+  return mensajes[errorCode] || 'No se pudo usar el dictado de la página. Puede usar el micrófono del teclado del celular.';
+}
+
 function startVoice(targetId, statusId) {
+  var campo = document.getElementById(targetId);
+  var status = document.getElementById(statusId);
+  if (!campo || !status) return;
+
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    document.getElementById(statusId).textContent = 'Use el micrófono del teclado del celular.';
+    usarMicrofonoDelTeclado(targetId, statusId);
     return;
   }
-  if (recognition) recognition.stop();
+
+  try {
+    if (recognition) recognition.abort ? recognition.abort() : recognition.stop();
+  } catch(e) {}
+
   vozTarget = targetId;
-  recognition = new SR();
-  recognition.lang = 'es-CR';
-  recognition.continuous = true;
-  recognition.interimResults = false;
-  recognition.onstart  = () => {
-    document.getElementById(statusId).textContent = 'Escuchando... hable ahora.';
-    if (targetId === 'relato') document.getElementById('btnDetener').style.display = 'inline-flex';
+  vozManualStop = false;
+  vozTuvoTexto = false;
+  vozErrorActiva = false;
+  var valorInicial = campo.value.trim();
+  var idioma = (navigator.language && navigator.language.toLowerCase().startsWith('es')) ? navigator.language : 'es-CR';
+
+  try {
+    recognition = new SR();
+    recognition.lang = idioma;
+    // continuous=true falla en varios celulares. Una toma corta es más compatible.
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+  } catch(e) {
+    usarMicrofonoDelTeclado(targetId, statusId);
+    return;
+  }
+
+  recognition.onstart = function() {
+    status.textContent = 'Escuchando... hable ahora.';
+    mostrarBotonDetener(targetId, true);
   };
-  recognition.onresult = ev => {
-    let t = '';
-    for (let i = ev.resultIndex; i < ev.results.length; i++) t += ev.results[i][0].transcript + ' ';
-    document.getElementById(targetId).value += t;
+
+  recognition.onresult = function(ev) {
+    var texto = '';
+    for (var i = 0; i < ev.results.length; i++) {
+      texto += ev.results[i][0].transcript + ' ';
+      if (ev.results[i].isFinal) vozTuvoTexto = true;
+    }
+    campo.value = (valorInicial + ' ' + texto).trim();
   };
-  recognition.onerror  = () => {
-    document.getElementById(statusId).textContent = 'No se pudo usar el micrófono. Puede escribir el trabajo.';
-    if (targetId === 'relato') document.getElementById('btnDetener').style.display = 'none';
+
+  recognition.onerror = function(ev) {
+    vozErrorActiva = true;
+    mostrarBotonDetener(targetId, false);
+    usarMicrofonoDelTeclado(targetId, statusId, mensajeErrorVoz(ev.error));
   };
-  recognition.onend    = () => {
-    document.getElementById(statusId).textContent = 'Listo. Puede agregar fotos o hacer la cotización.';
-    if (targetId === 'relato') document.getElementById('btnDetener').style.display = 'none';
+
+  recognition.onend = function() {
+    mostrarBotonDetener(targetId, false);
+    if (vozErrorActiva) return;
+    if (vozManualStop || vozTuvoTexto || campo.value.trim() !== valorInicial) {
+      status.textContent = 'Listo. Revise el texto y haga la cotización.';
+    } else {
+      status.textContent = 'No se recibió voz. Puede intentar otra vez o usar el micrófono del teclado.';
+    }
   };
-  recognition.start();
+
+  try {
+    campo.focus();
+    recognition.start();
+  } catch(e) {
+    usarMicrofonoDelTeclado(targetId, statusId, 'Este celular no dejó iniciar el dictado desde la página. Use el micrófono del teclado.');
+  }
 }
-function detenerVoz() { if (recognition) recognition.stop(); }
+
+function detenerVoz() {
+  vozManualStop = true;
+  try { if (recognition) recognition.stop(); } catch(e) {}
+}
 
 /* ═══════════════════════════════════════════
    LIMPIAR TODO
